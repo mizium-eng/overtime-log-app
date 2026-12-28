@@ -1,0 +1,5 @@
+# Local server scripts / temp files
+node_modules/
+.DS_Store
+Thumbs.db
+*.log

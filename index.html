@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>시간외 근무 및 명령부</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Fullscreen Login Gate (@mirezium.com only) -->
+  <div id="loginGate" class="login-gate no-print" role="main">
+    <div class="login-card">
+      <div class="login-icon" aria-hidden="true">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+          <line x1="16" y1="2" x2="16" y2="6"></line>
+          <line x1="8" y1="2" x2="8" y2="6"></line>
+          <line x1="3" y1="10" x2="21" y2="10"></line>
+          <path d="M12 14v3l2 1"></path>
+        </svg>
+      </div>
+      <span class="domain-pill login-pill">@mirezium.com 전용</span>
+      <h1 class="login-title">시간외 근무 및 명령부</h1>
+      <p class="login-desc">
+        직원 전용 시스템입니다.<br />
+        <strong>@mirezium.com</strong> 계정으로 로그인하면 구글 드라이브의 최신 대장을 자동으로 불러옵니다.
+      </p>
+
+      <button id="btnGateSignIn" class="btn btn-google login-btn">
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="#4285F4" d="M23.52 12.27c0-.85-.08-1.68-.22-2.48H12v4.69h6.46a5.52 5.52 0 0 1-2.4 3.62v3h3.88c2.27-2.09 3.58-5.17 3.58-8.83z"/>
+          <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.94-2.91l-3.88-3c-1.07.72-2.45 1.15-4.06 1.15-3.13 0-5.78-2.11-6.73-4.96H1.26v3.11A12 12 0 0 0 12 24z"/>
+          <path fill="#FBBC05" d="M5.27 14.28a7.2 7.2 0 0 1 0-4.56V6.61H1.26a12 12 0 0 0 0 10.78l4.01-3.11z"/>
+          <path fill="#EA4335" d="M12 4.76c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.26 6.61l4.01 3.11C6.22 6.87 8.87 4.76 12 4.76z"/>
+        </svg>
+        @mirezium.com Google 계정으로 로그인
+      </button>
+
+      <div id="gateStatus" class="gate-status"></div>
+
+      <button id="btnGateSettings" class="gate-settings-link" type="button">
+        드라이브 / 클라이언트 ID 설정
+      </button>
+    </div>
+  </div>
+
+  <div class="app-shell hidden" id="appShell">
+    <!-- Top App Header (hidden in print) -->
+    <header class="app-header no-print">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+            <line x1="16" y1="2" x2="16" y2="6"></line>
+            <line x1="8" y1="2" x2="8" y2="6"></line>
+            <line x1="3" y1="10" x2="21" y2="10"></line>
+            <path d="M12 14v3l2 1"></path>
+          </svg>
+        </div>
+        <div>
+          <h1>시간외 근무 및 명령부</h1>
+          <p class="subtitle">월별 시간외근무 신청 · 실근무 확인 · 결재 · A4 인쇄 / 엑셀 관리</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="btnManageEmployees" class="btn btn-secondary" title="직원 및 직책 관리">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+          직원 관리
+        </button>
+        <button id="btnBackupMenu" class="btn btn-secondary" title="데이터 백업 및 복원">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+          백업/복원
+        </button>
+        <button id="btnExportXlsx" class="btn btn-success" title="1월~12월 전체 시트를 엑셀(.xlsx)로 다운로드">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><path d="M8 13h8M8 17h8M10 9H8"></path></svg>
+          엑셀(.xlsx)
+        </button>
+        <button id="btnPrint" class="btn btn-primary" title="현재 월 양식을 A4 세로로 인쇄 또는 PDF 저장">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+          인쇄 / PDF
+        </button>
+      </div>
+    </header>
+
+    <!-- Google Workspace (@mirezium.com) Auth & Drive Sync Bar -->
+    <section class="sync-bar no-print" id="syncBar">
+      <div class="sync-left">
+        <span class="domain-pill">@mirezium.com 전용</span>
+        <span id="syncStatusText" class="sync-status">구글 드라이브 미연결 (현재 브라우저 임시 저장 중)</span>
+      </div>
+      <div class="sync-actions">
+        <button id="btnDriveSettings" class="btn btn-ghost btn-sm" title="OAuth Client ID 및 공유 파일 설정">드라이브 설정</button>
+        <button id="btnDrivePull" class="btn btn-secondary btn-sm hidden" title="구글 드라이브에서 최신 데이터 불러오기">불러오기</button>
+        <button id="btnDrivePush" class="btn btn-primary btn-sm hidden" title="현재 내용을 구글 드라이브에 저장">드라이브 저장</button>
+        <button id="btnGoogleSignIn" class="btn btn-google btn-sm">
+          <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#4285F4" d="M23.52 12.27c0-.85-.08-1.68-.22-2.48H12v4.69h6.46a5.52 5.52 0 0 1-2.4 3.62v3h3.88c2.27-2.09 3.58-5.17 3.58-8.83z"/>
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.94-2.91l-3.88-3c-1.07.72-2.45 1.15-4.06 1.15-3.13 0-5.78-2.11-6.73-4.96H1.26v3.11A12 12 0 0 0 12 24z"/>
+            <path fill="#FBBC05" d="M5.27 14.28a7.2 7.2 0 0 1 0-4.56V6.61H1.26a12 12 0 0 0 0 10.78l4.01-3.11z"/>
+            <path fill="#EA4335" d="M12 4.76c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.26 6.61l4.01 3.11C6.22 6.87 8.87 4.76 12 4.76z"/>
+          </svg>
+          @mirezium.com 로그인
+        </button>
+        <div id="userChip" class="user-chip hidden">
+          <img id="userAvatar" class="user-avatar" alt="" />
+          <span id="userEmailLabel" class="user-email"></span>
+          <button id="btnGoogleSignOut" class="user-signout" title="로그아웃">로그아웃</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Controls Bar (hidden in print) -->
+    <section class="controls-bar no-print">
+      <div class="year-month-picker">
+        <div class="year-selector">
+          <button id="btnPrevYear" class="icon-btn" title="이전 연도">‹</button>
+          <span id="currentYearLabel" class="year-label">2026년</span>
+          <button id="btnNextYear" class="icon-btn" title="다음 연도">›</button>
+        </div>
+        <div id="monthTabs" class="month-tabs" role="tablist" aria-label="월 선택"></div>
+      </div>
+
+      <div class="view-controls">
+        <div class="segmented" role="group" aria-label="보기 모드">
+          <button id="btnModeEdit" class="seg-btn active" data-mode="edit">입력·관리</button>
+          <button id="btnModeSheet" class="seg-btn" data-mode="sheet">양식 미리보기 (A4)</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Summary Strip (hidden in print) -->
+    <section id="summaryStrip" class="summary-strip no-print">
+      <div class="stat-card">
+        <span class="stat-label">선택 월 전체 인정시간</span>
+        <strong id="statTotalHours" class="stat-value">0시간</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">총 근무 건수</span>
+        <strong id="statTotalCount" class="stat-value">0건</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">결재 완료 (실근무 기준)</span>
+        <strong id="statApprovedCount" class="stat-value">0 / 0</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">비고(대체휴무 등)</span>
+        <strong id="statNoteCount" class="stat-value">0건</strong>
+      </div>
+      <div class="stat-card stat-card-action">
+        <span class="stat-label">인정시간 계산 단위</span>
+        <select id="roundingSelect" class="compact-select" aria-label="인정시간 계산 단위">
+          <option value="1">1분 단위 (정확히)</option>
+          <option value="15">15분 단위 (내림)</option>
+          <option value="30" selected>30분 단위 (내림)</option>
+          <option value="60">1시간 단위 (내림)</option>
+        </select>
+      </div>
+    </section>
+
+    <!-- Main Content Area -->
+    <main class="main-content">
+      <!-- Edit Mode -->
+      <section id="editModePanel" class="edit-panel no-print">
+        <div class="edit-toolbar">
+          <div id="employeeTabs" class="employee-tabs" role="tablist" aria-label="직원 선택"></div>
+          <div class="edit-toolbar-actions">
+            <button id="btnQuickApproveAll" class="btn btn-ghost btn-sm">일괄 결재</button>
+            <button id="btnAddRow" class="btn btn-primary btn-sm">+ 근무 기록 추가</button>
+          </div>
+        </div>
+
+        <div class="employee-banner">
+          <div>
+            <span class="badge" id="activeEmpRole">생활복지사</span>
+            <strong id="activeEmpName" class="emp-banner-name">김상수</strong>
+            <span class="emp-banner-meta" id="activeEmpSummary">2026년 1월 · 총 0시간</span>
+          </div>
+          <div class="seal-hint">
+            <span class="hint-dot"></span>
+            결재 칸을 클릭하면 전자 도장(날인)이 표시됩니다. 빈칸으로 두면 인쇄 후 수기 날인이 가능합니다.
+          </div>
+        </div>
+
+        <div class="table-wrapper">
+          <table class="edit-table" id="editTable">
+            <thead>
+              <tr>
+                <th rowspan="2" class="col-no">No</th>
+                <th colspan="4" class="group-header group-apply">신청 및 명령</th>
+                <th colspan="5" class="group-header group-actual">실근무 확인</th>
+                <th rowspan="2" class="col-note">비고<br><small>(대체휴무등)</small></th>
+                <th rowspan="2" class="col-actions">관리</th>
+              </tr>
+              <tr>
+                <th class="col-date">월 / 일</th>
+                <th class="col-work">업무내용</th>
+                <th class="col-time">신청 및 명령시간</th>
+                <th class="col-sign-pair">결재<br><small>담당 / 시설장</small></th>
+                <th class="col-date">월 / 일</th>
+                <th class="col-time">실근무시간</th>
+                <th class="col-hours">해당인정시간</th>
+                <th class="col-sign-pair">결재<br><small>담당 / 시설장</small></th>
+                <th class="col-copy" title="신청 날짜/시간을 실근무에 복사">복사</th>
+              </tr>
+            </thead>
+            <tbody id="editTableBody"></tbody>
+            <tfoot>
+              <tr class="sum-row">
+                <td colspan="7" class="sum-label">계 (해당인정시간 합계)</td>
+                <td id="editSumHours" class="sum-value">0시간</td>
+                <td colspan="4" class="sum-note" id="editSumDecimal">(0.0시간)</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+
+        <div class="edit-footer-hint">
+          <span>시간 입력 예시: <code>18:00~20:30</code> 또는 <code>18:00-20:30</code> · 실근무시간을 입력하면 인정시간이 자동 계산됩니다.</span>
+          <span id="saveIndicator" class="save-indicator">자동 저장됨</span>
+        </div>
+      </section>
+
+      <!-- Sheet Preview / Print Area -->
+      <section id="sheetModePanel" class="sheet-panel">
+        <div id="printSheetsContainer" class="print-sheets-container"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal: Add/Edit Record -->
+  <div id="recordModal" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true" aria-labelledby="recordModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="recordModalTitle">시간외 근무 기록 추가</h2>
+        <button class="icon-btn modal-close" data-close="recordModal" aria-label="닫기">×</button>
+      </div>
+      <form id="recordForm" class="modal-body">
+        <input type="hidden" id="recId" />
+        <div class="form-section-title">신청 및 명령</div>
+        <div class="form-grid">
+          <label class="field">
+            <span>신청 월/일</span>
+            <input type="date" id="recApplyDate" required />
+          </label>
+          <label class="field">
+            <span>업무내용</span>
+            <select id="recWorkContent" required>
+              <option value="">업무내용 선택</option>
+              <option value="회원지원 및 프로그램 진행">회원지원 및 프로그램 진행</option>
+              <option value="회원지원 및 시설관리">회원지원 및 시설관리</option>
+              <option value="회원지원 및 기타행정업무">회원지원 및 기타행정업무</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>신청 시작시간</span>
+            <input type="time" id="recApplyStart" value="18:00" />
+          </label>
+          <label class="field">
+            <span>신청 종료시간</span>
+            <input type="time" id="recApplyEnd" value="20:00" />
+          </label>
+        </div>
+
+        <div class="form-section-row">
+          <div class="form-section-title">실근무 확인</div>
+          <button type="button" id="btnCopyApplyToActual" class="btn btn-ghost btn-xs">신청 내역 그대로 복사</button>
+        </div>
+        <div class="form-grid">
+          <label class="field">
+            <span>실근무 월/일</span>
+            <input type="date" id="recActualDate" />
+          </label>
+          <label class="field">
+            <span>해당인정시간 (직접 수정 가능)</span>
+            <input type="text" id="recRecognizedDisplay" placeholder="자동 계산 (예: 2시간)" />
+          </label>
+          <label class="field">
+            <span>실근무 시작시간</span>
+            <input type="time" id="recActualStart" />
+          </label>
+          <label class="field">
+            <span>실근무 종료시간</span>
+            <input type="time" id="recActualEnd" />
+          </label>
+        </div>
+
+        <label class="field">
+          <span>비고 (대체휴무등)</span>
+          <input type="text" id="recNote" placeholder="예: 대체휴무(1/20), 야간수당 신청" />
+          <div class="tag-chips">
+            <button type="button" class="chip" data-note="대체휴무">대체휴무</button>
+            <button type="button" class="chip" data-note="야간근무">야간근무</button>
+            <button type="button" class="chip" data-note="휴일근무">휴일근무</button>
+            <button type="button" class="chip" data-note="행사지원">행사지원</button>
+            <button type="button" class="chip" data-note="긴급업무">긴급업무</button>
+          </div>
+        </label>
+
+        <div class="form-approvals">
+          <label class="check-label"><input type="checkbox" id="recApplyStaffOk" /> 신청 결재: 담당</label>
+          <label class="check-label"><input type="checkbox" id="recApplyDirOk" /> 신청 결재: 시설장</label>
+          <label class="check-label"><input type="checkbox" id="recActualStaffOk" /> 확인 결재: 담당</label>
+          <label class="check-label"><input type="checkbox" id="recActualDirOk" /> 확인 결재: 시설장</label>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close="recordModal">취소</button>
+          <button type="submit" class="btn btn-primary">저장</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Manage Employees -->
+  <div id="employeeModal" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true" aria-labelledby="employeeModalTitle">
+    <div class="modal-card modal-card-md">
+      <div class="modal-header">
+        <h2 id="employeeModalTitle">직원 및 직책 관리</h2>
+        <button class="icon-btn modal-close" data-close="employeeModal" aria-label="닫기">×</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-desc">양식 인쇄 시 한 페이지(A4 세로)에 2명씩 배치됩니다. 기본 설정은 업로드한 양식과 동일하게 구성되어 있습니다.</p>
+        <div id="employeeListContainer" class="employee-list"></div>
+        <form id="addEmployeeForm" class="add-employee-form">
+          <input type="text" id="newEmpRole" placeholder="직책 (예: 사회복지사)" required />
+          <input type="text" id="newEmpName" placeholder="성명 (예: 홍길동)" required />
+          <button type="submit" class="btn btn-primary btn-sm">+ 추가</button>
+        </form>
+        <div class="form-section-title" style="margin-top: 16px;">결재권자(도장) 표시 이름</div>
+        <div class="form-grid">
+          <label class="field">
+            <span>시설장 도장 성명</span>
+            <input type="text" id="settingDirectorName" placeholder="예: 오혜석" />
+          </label>
+          <label class="field">
+            <span>시간 표기 형식</span>
+            <select id="settingTimeFormat">
+              <option value="hm">N시간 M분 (예: 2시간 30분)</option>
+              <option value="decimal">소수점 (예: 2.5시간)</option>
+            </select>
+          </label>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-primary" id="btnSaveEmployeeSettings">설정 저장</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Backup / Restore -->
+  <div id="backupModal" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true" aria-labelledby="backupModalTitle">
+    <div class="modal-card modal-card-sm">
+      <div class="modal-header">
+        <h2 id="backupModalTitle">데이터 백업 및 복원</h2>
+        <button class="icon-btn modal-close" data-close="backupModal" aria-label="닫기">×</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-desc">모든 데이터는 현재 브라우저에 자동 저장됩니다. 다른 PC로 옮기거나 안전하게 보관하려면 JSON 백업을 활용하세요.</p>
+        <div class="backup-actions">
+          <button id="btnDownloadJson" class="btn btn-primary btn-block">JSON 백업 파일 다운로드</button>
+          <label class="btn btn-secondary btn-block file-label">
+            JSON 백업 파일 불러오기
+            <input type="file" id="inputRestoreJson" accept=".json" hidden />
+          </label>
+          <button id="btnLoadSampleData" class="btn btn-ghost btn-block">예시 데이터 채워보기 (테스트용)</button>
+          <button id="btnResetMonth" class="btn btn-danger-outline btn-block">현재 월 데이터 비우기</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Google Drive Settings -->
+  <div id="driveModal" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true" aria-labelledby="driveModalTitle">
+    <div class="modal-card modal-card-md">
+      <div class="modal-header">
+        <h2 id="driveModalTitle">구글 드라이브 연동 설정 (@mirezium.com 전용)</h2>
+        <button class="icon-btn modal-close" data-close="driveModal" aria-label="닫기">×</button>
+      </div>
+      <form id="driveSettingsForm" class="modal-body">
+        <p class="modal-desc">
+          <strong>@mirezium.com</strong> 계정으로만 로그인되며, 공유 드라이브의 JSON 파일 하나를 직원들이 함께 읽고 저장합니다.
+        </p>
+
+        <label class="field">
+          <span>허용 도메인 (고정)</span>
+          <input type="text" value="mirezium.com" disabled />
+        </label>
+
+        <label class="field">
+          <span>Google OAuth 클라이언트 ID (필수)</span>
+          <input type="text" id="cfgClientId" placeholder="예: 1234567890-abcdef.apps.googleusercontent.com" />
+        </label>
+
+        <label class="field">
+          <span>공유 드라이브 파일 ID (선택 — 비워두면 자동 검색/생성)</span>
+          <input type="text" id="cfgFileId" placeholder="드라이브 공유 URL의 /d/파일ID/ 부분" />
+        </label>
+
+        <label class="field">
+          <span>공유 파일명 (자동 생성/검색용)</span>
+          <input type="text" id="cfgFileName" placeholder="시간외근무대장_공유데이터.json" />
+        </label>
+
+        <label class="check-label" style="margin: 8px 0 12px;">
+          <input type="checkbox" id="cfgAutoSync" checked />
+          내용 수정 시 구글 드라이브에 자동 저장 (로그인 상태일 때)
+        </label>
+
+        <div class="setup-guide">
+          <div class="setup-guide-title">최초 1회 Google Cloud 설정 방법</div>
+          <ol>
+            <li><strong>Google Cloud Console</strong> 접속 → 프로젝트 생성 후 <strong>Google Drive API</strong> 사용 설정</li>
+            <li><strong>OAuth 동의 화면</strong> → 대상(User Type)을 <strong>내부(Internal)</strong>로 선택 (<em>mirezium.com</em> 조직원만 로그인 가능)</li>
+            <li><strong>사용자 인증 정보 → OAuth 클라이언트 ID(웹 애플리케이션)</strong> 생성</li>
+            <li>승인된 JavaScript 원본에 <code>http://localhost:8080</code> (배포 시 실제 도메인) 추가</li>
+            <li>발급된 <strong>클라이언트 ID</strong>를 위 칸에 붙여넣고 저장 후, <code>start-app.cmd</code>로 앱 실행</li>
+            <li>처음 생성된 <code>시간외근무대장_공유데이터.json</code> 파일을 직원들과 공유(편집자)하거나 공유 드라이브에 넣어 파일 ID를 공유하세요.</li>
+          </ol>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close="driveModal">취소</button>
+          <button type="submit" class="btn btn-primary">설정 저장</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast no-print" role="status" aria-live="polite"></div>
+
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="./google-drive.js"></script>
+  <script src="./xlsx-builder.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

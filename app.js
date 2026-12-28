@@ -1142,6 +1142,7 @@
     const openDriveSettings = () => {
       const cfg = window.GoogleDriveSync.loadConfig();
       document.getElementById("cfgClientId").value = cfg.clientId || "";
+      document.getElementById("cfgFolderPath").value = cfg.folderPath || window.GoogleDriveSync.DEFAULT_FOLDER_PATH;
       document.getElementById("cfgFileId").value = cfg.fileId || "";
       document.getElementById("cfgFileName").value = cfg.fileName || window.GoogleDriveSync.DEFAULT_FILE_NAME;
       document.getElementById("cfgAutoSync").checked = cfg.autoSync !== false;
@@ -1173,6 +1174,7 @@
       e.preventDefault();
       window.GoogleDriveSync.saveConfig({
         clientId: document.getElementById("cfgClientId").value.trim(),
+        folderPath: document.getElementById("cfgFolderPath").value.trim() || window.GoogleDriveSync.DEFAULT_FOLDER_PATH,
         fileId: document.getElementById("cfgFileId").value.trim(),
         fileName: document.getElementById("cfgFileName").value.trim() || window.GoogleDriveSync.DEFAULT_FILE_NAME,
         autoSync: document.getElementById("cfgAutoSync").checked,

@@ -10,6 +10,7 @@
 
   const ALLOWED_DOMAIN = "mirezium.com";
   const DEFAULT_FILE_NAME = "시간외근무대장_공유데이터.json";
+  const DEFAULT_FOLDER_PATH = "공유드라이브 > Google 프로그램 > 행정";
   const DRIVE_SCOPE = "openid email profile https://www.googleapis.com/auth/drive";
   const CONFIG_KEY = "overtime_gdrive_config_v1";
 
@@ -21,19 +22,22 @@
           clientId: "",
           fileId: "",
           fileName: DEFAULT_FILE_NAME,
+          folderPath: DEFAULT_FOLDER_PATH,
           autoSync: true,
           allowedDomain: ALLOWED_DOMAIN,
         };
       }
+      const parsed = JSON.parse(raw);
       return Object.assign(
         {
           clientId: "",
           fileId: "",
           fileName: DEFAULT_FILE_NAME,
+          folderPath: DEFAULT_FOLDER_PATH,
           autoSync: true,
           allowedDomain: ALLOWED_DOMAIN,
         },
-        JSON.parse(raw),
+        parsed,
         { allowedDomain: ALLOWED_DOMAIN } // always locked to mirezium.com
       );
     } catch {
@@ -41,6 +45,7 @@
         clientId: "",
         fileId: "",
         fileName: DEFAULT_FILE_NAME,
+        folderPath: DEFAULT_FOLDER_PATH,
         autoSync: true,
         allowedDomain: ALLOWED_DOMAIN,
       };
@@ -223,24 +228,124 @@
     return res.json();
   }
 
-  async function findSharedFileByName(name) {
-    const safeName = name.replace(/'/g, "\\'");
-    const q = encodeURIComponent(`name = '${safeName}' and trashed = false`);
+  function escapeDriveQuery(str) {
+    return String(str || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+  }
+
+  function parseFolderSegments(folderPath) {
+    const raw = String(folderPath || DEFAULT_FOLDER_PATH);
+    return raw
+      .split(/\s*[>\/]\s*/)
+      .map((s) => s.trim())
+      .filter((s) => s && s !== "공유드라이브" && s !== "공유 드라이브" && s !== "Shared drives");
+  }
+
+  async function listSharedDrives() {
+    const res = await driveFetch(
+      "https://www.googleapis.com/drive/v3/drives?pageSize=100&fields=drives(id,name)"
+    );
+    const data = await res.json();
+    return data.drives || [];
+  }
+
+  async function findFolderByName(name, parentId = null, driveId = null) {
+    let q = `name = '${escapeDriveQuery(name)}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`;
+    if (parentId) {
+      q += ` and '${escapeDriveQuery(parentId)}' in parents`;
+    }
+    let url =
+      `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}` +
+      `&fields=files(id,name,driveId,parents)` +
+      `&supportsAllDrives=true&includeItemsFromAllDrives=true&pageSize=20`;
+    if (driveId) {
+      url += `&corpora=drive&driveId=${encodeURIComponent(driveId)}`;
+    }
+    const res = await driveFetch(url);
+    const data = await res.json();
+    return data.files || [];
+  }
+
+  /**
+   * Resolves "공유드라이브 > Google 프로그램 > 행정" into a Drive folder ID.
+   * Handles both:
+   *  - A Shared Drive named "Google 프로그램" containing folder "행정"
+   *  - A folder named "Google 프로그램" inside any Shared Drive containing subfolder "행정"
+   */
+  async function resolveTargetFolderId(folderPath) {
+    const segments = parseFolderSegments(folderPath);
+    if (segments.length === 0) return null;
+
+    // 1. Check if the first segment matches a Shared Drive name
+    let drives = [];
+    try {
+      drives = await listSharedDrives();
+    } catch {
+      drives = [];
+    }
+
+    const matchedDrive = drives.find(
+      (d) => String(d.name || "").trim().toLowerCase() === segments[0].toLowerCase()
+    );
+    if (matchedDrive) {
+      let currentParentId = matchedDrive.id;
+      let ok = true;
+      for (let i = 1; i < segments.length; i++) {
+        const sub = await findFolderByName(segments[i], currentParentId, matchedDrive.id);
+        if (sub.length === 0) {
+          ok = false;
+          break;
+        }
+        currentParentId = sub[0].id;
+      }
+      if (ok) return currentParentId;
+    }
+
+    // 2. Otherwise search as nested folders starting from any Shared Drive (or Drive root)
+    const roots = await findFolderByName(segments[0]);
+    for (const root of roots) {
+      let currentParentId = root.id;
+      let ok = true;
+      for (let i = 1; i < segments.length; i++) {
+        const sub = await findFolderByName(segments[i], currentParentId, root.driveId || null);
+        if (sub.length === 0) {
+          ok = false;
+          break;
+        }
+        currentParentId = sub[0].id;
+      }
+      if (ok) return currentParentId;
+    }
+
+    throw new Error(
+      `폴더를 찾을 수 없습니다: ${folderPath || DEFAULT_FOLDER_PATH}\n` +
+      `구글 드라이브의 해당 공유드라이브/폴더 접근 권한을 확인해 주세요.`
+    );
+  }
+
+  async function findSharedFileByName(name, parentFolderId = null) {
+    const safeName = escapeDriveQuery(name);
+    let q = `name = '${safeName}' and trashed = false`;
+    if (parentFolderId) {
+      q += ` and '${escapeDriveQuery(parentFolderId)}' in parents`;
+    }
     const url =
-      `https://www.googleapis.com/drive/v3/files?q=${q}` +
-      `&fields=files(id,name,modifiedTime,lastModifyingUser)` +
+      `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}` +
+      `&fields=files(id,name,modifiedTime,lastModifyingUser,parents)` +
       `&supportsAllDrives=true&includeItemsFromAllDrives=true&orderBy=modifiedTime desc&pageSize=10`;
     const res = await driveFetch(url);
     const data = await res.json();
     return data.files || [];
   }
 
-  async function createSharedFile(name, jsonObj) {
+  async function createSharedFile(name, jsonObj, parentFolderId = null) {
     const boundary = "overtime_boundary_" + Date.now();
     const metadata = {
       name: name || DEFAULT_FILE_NAME,
       mimeType: "application/json",
     };
+    if (parentFolderId) {
+      metadata.parents = [parentFolderId];
+    }
     const body =
       `--${boundary}\r\n` +
       `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
@@ -251,7 +356,7 @@
       `\r\n--${boundary}--`;
 
     const res = await driveFetch(
-      "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,modifiedTime&supportsAllDrives=true",
+      "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,modifiedTime,parents&supportsAllDrives=true",
       {
         method: "POST",
         headers: {
@@ -271,12 +376,13 @@
     if (cfg.fileId && cfg.fileId.trim()) {
       return cfg.fileId.trim();
     }
-    const found = await findSharedFileByName(cfg.fileName || DEFAULT_FILE_NAME);
+    const folderId = await resolveTargetFolderId(cfg.folderPath || DEFAULT_FOLDER_PATH);
+    const found = await findSharedFileByName(cfg.fileName || DEFAULT_FILE_NAME, folderId);
     if (found.length > 0) {
       saveConfig({ fileId: found[0].id, fileName: found[0].name });
       return found[0].id;
     }
-    const created = await createSharedFile(cfg.fileName || DEFAULT_FILE_NAME, initialData);
+    const created = await createSharedFile(cfg.fileName || DEFAULT_FILE_NAME, initialData, folderId);
     return created.id;
   }
 
@@ -284,7 +390,8 @@
     const cfg = loadConfig();
     let id = (fileId || cfg.fileId || "").trim();
     if (!id) {
-      const found = await findSharedFileByName(cfg.fileName || DEFAULT_FILE_NAME);
+      const folderId = await resolveTargetFolderId(cfg.folderPath || DEFAULT_FOLDER_PATH);
+      const found = await findSharedFileByName(cfg.fileName || DEFAULT_FILE_NAME, folderId);
       if (found.length === 0) {
         return { notFound: true, data: null, meta: null };
       }
@@ -304,12 +411,13 @@
     const cfg = loadConfig();
     let id = (cfg.fileId || "").trim();
     if (!id) {
-      const found = await findSharedFileByName(cfg.fileName || DEFAULT_FILE_NAME);
+      const folderId = await resolveTargetFolderId(cfg.folderPath || DEFAULT_FOLDER_PATH);
+      const found = await findSharedFileByName(cfg.fileName || DEFAULT_FILE_NAME, folderId);
       if (found.length > 0) {
         id = found[0].id;
         saveConfig({ fileId: id, fileName: found[0].name });
       } else {
-        const created = await createSharedFile(cfg.fileName || DEFAULT_FILE_NAME, stateObj);
+        const created = await createSharedFile(cfg.fileName || DEFAULT_FILE_NAME, stateObj, folderId);
         return { created: true, meta: created };
       }
     }
@@ -340,6 +448,7 @@
   global.GoogleDriveSync = {
     ALLOWED_DOMAIN,
     DEFAULT_FILE_NAME,
+    DEFAULT_FOLDER_PATH,
     loadConfig,
     saveConfig,
     isFileProtocol,
